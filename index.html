@@ -898,12 +898,11 @@ document.addEventListener('pointerup', e => {
 document.addEventListener('pointercancel', () => { touchStart = null; });
 
 /* ---------- Magnifier ---------- */
-// Two fingers (or the mouse) dragged up open a small page around the current word: nine lines, its line
-// in the middle. Moving sideways walks along the text with the fingers (their midpoint), line after line,
-// as if the lines were one strip. Moving up or down drags the page with the fingers, a line at a time
-// (fingers up = later text), keeping the same spot along the line; the mouse wheel steps lines too.
-// Holding near any screen edge keeps it moving that way. Lifting a finger reads on from the chosen word
-// (playing again if it was playing).
+// A double tap (or the mouse dragged up) opens a small page around the current word: nine lines, its
+// line in the middle. Sideways picks the word under the finger or mouse on that line. Moving up or down
+// drags the page a line at a time (up = later text), keeping the same spot along the line; the mouse
+// wheel steps lines too. Holding near the top or bottom edge keeps it moving. Lifting reads on from the
+// chosen word (playing again if it was playing).
 const lensWrap = document.getElementById('lensWrap'), lens = document.getElementById('lens');
 const LENS_START = 14;   // px up before the magnifier turns on
 const LENS_SPAN = 150;   // words built each side; rebuilt when you get near an end
@@ -1016,31 +1015,18 @@ function lensFrame() {
   if (!lensOn) return;
   const t = lensTrack;
   if (!t || t.down === false) { lensVy *= 0.8; lensDisp += (lensLineMid[lensLineOf[lensCur]] + lensVy - lensDisp) * 0.35; lensPlace(); lensRaf = requestAnimationFrame(lensFrame); return; }
-  let dx = t.x - lensLastX, vy = lensLastY - t.y;
-  lensLastX = t.x; lensLastY = t.y;
-  // Near an edge it keeps moving that way, faster the closer to the edge.
-  const W = window.innerWidth, H = window.innerHeight, ex = W * 0.12, ey = H * 0.12;
-  if (!t.mouse) {
-    if (t.x < ex) dx -= (1 - t.x / ex) * 10;
-    else if (t.x > W - ex) dx += (1 - (W - t.x) / ex) * 10;
-  }
+  let vy = lensLastY - t.y;
+  lensLastY = t.y;
+  // Near the top or bottom edge it keeps moving that way, faster the closer to the edge.
+  const H = window.innerHeight, ey = H * 0.12;
   if (t.y < ey) vy += (1 - t.y / ey) * 8;
   else if (t.y > H - ey) vy -= (1 - (H - t.y) / ey) * 8;
   if (performance.now() < lensGrace) vy = 0;
-  // Mouse (Mark 12-06): sideways stays on the chosen line and picks the word under the mouse; left of
-  // the page = the line's first word, right of it = its last. It starts once the mouse moves sideways,
-  // so opening keeps the word you were on.
-  if (t.mouse) {
-    if (!t.sideways && Math.abs(t.x - t.x0) > 8) t.sideways = true;
-    if (t.sideways) lensCol = t.x - lens.getBoundingClientRect().left;
-    dx = 0;
-  }
-  // Sideways: along the strip.
-  if (dx) {
-    lensC = Math.min(lensAnchors[lensAnchors.length - 1], Math.max(lensAnchors[0], lensC + dx));
-    const n = lensMark();
-    lensCol = lensX[n] + lensC - lensAnchors[n];
-  }
+  // Sideways (Mark 12-06, mouse and phone): stays on the chosen line and picks the word under the mouse
+  // or finger; left of the page = the line's first word, right of it = its last. It starts once the
+  // pointer moves sideways, so opening keeps the word you were on.
+  if (!t.sideways && Math.abs(t.x - t.x0) > 8) t.sideways = true;
+  if (t.sideways) lensCol = t.x - lens.getBoundingClientRect().left;
   // Up and down: the page follows the fingers and moves a line each time it passes half a line.
   if (vy) {
     lensVy += vy;
@@ -1048,7 +1034,7 @@ function lensFrame() {
     while (lensVy < -lensLH * 0.5 && lensStepLine(-1)) lensVy += lensLH;
     lensVy = Math.max(-lensLH * 0.5, Math.min(lensLH * 0.5, lensVy));
   } else lensVy *= 0.8;   // a small drift settles back onto the line
-  if (t.mouse && t.sideways) lensStepLine(0);   // the word under the mouse on the chosen line
+  if (t.sideways) lensStepLine(0);   // the word under the pointer on the chosen line
   // Close to either end of the built words: rebuild, keeping the spot and the same lines.
   const n = lensCur;
   const nearStart = n < 40 && lensFrom > 0;
