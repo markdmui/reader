@@ -108,6 +108,11 @@
     display: none;
   }
   #menu.open { display: block; }
+  /* Computer (Mark 12-06): drag the menu by any empty part to put it anywhere; the spot is remembered.
+     Double-click an empty part to send it back to the bottom. */
+  #menu.float { left: 0; top: 0; bottom: auto; transform: none; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  :root:not(.touch) #menu { cursor: grab; }
+  :root:not(.touch) #menu.dragged { cursor: grabbing; }
   .row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; }
   .row:first-child { margin-top: 0; }
   /* The header and the number beside it (150 WPM, 52 PX) look the same: size, weight, capitals, colour. */
@@ -652,10 +657,53 @@ const ICON_PAUSE = '<svg viewBox="0 0 18 20" aria-hidden="true"><rect x="3" y="2
 // The menu never stops the reading: words keep going above it while you change settings.
 function openMenu() {
   menu.classList.add('open');
+  placeMenu();
   updateMenu();
-  // Lift the word so it sits in the space above the menu.
-  stage.style.bottom = menu.offsetHeight + 'px';
+  // At the bottom, lift the word so it sits in the space above the menu. Moved elsewhere, the word stays put.
+  stage.style.bottom = settings.menuAt ? '' : menu.offsetHeight + 'px';
 }
+// Puts the menu where it was dragged to (kept inside the window), or at the bottom if it never was.
+function placeMenu() {
+  const p = settings.menuAt;
+  menu.classList.toggle('float', !!p);
+  if (!p) { menu.style.left = menu.style.top = ''; return; }
+  const x = Math.max(0, Math.min(p.x, window.innerWidth - menu.offsetWidth));
+  const y = Math.max(0, Math.min(p.y, window.innerHeight - menu.offsetHeight));
+  menu.style.left = x + 'px'; menu.style.top = y + 'px';
+}
+let menuDrag = null;
+menu.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('input, button')) return;
+  const r = menu.getBoundingClientRect();
+  menuDrag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+  try { menu.setPointerCapture(e.pointerId); } catch (err) {}
+  e.preventDefault();
+});
+menu.addEventListener('pointermove', e => {
+  const d = menuDrag;
+  if (!d || e.pointerId !== d.id) return;
+  if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 3) return;
+  d.moved = true;
+  menu.classList.add('dragged');
+  settings.menuAt = { x: e.clientX - d.dx, y: e.clientY - d.dy };
+  placeMenu();
+  stage.style.bottom = '';
+});
+const endMenuDrag = e => {
+  const d = menuDrag;
+  if (!d || e.pointerId !== d.id) return;
+  menuDrag = null;
+  menu.classList.remove('dragged');
+  if (d.moved) { settings.menuAt = { x: parseFloat(menu.style.left), y: parseFloat(menu.style.top) }; saveSettings(); }
+};
+menu.addEventListener('pointerup', endMenuDrag);
+menu.addEventListener('pointercancel', endMenuDrag);
+menu.addEventListener('dblclick', e => {
+  if (e.target.closest('input, button') || !settings.menuAt) return;
+  delete settings.menuAt; saveSettings();
+  placeMenu();
+  stage.style.bottom = menu.offsetHeight + 'px';
+});
 function closeMenu() {
   if (!menu.classList.contains('open')) return;
   menu.classList.remove('open');
@@ -1200,7 +1248,7 @@ document.addEventListener('drop', e => {
 // Save the place when the tab is hidden or closed, and stop reading in the background.
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); savePos(); });
 window.addEventListener('pagehide', savePos);
-window.addEventListener('resize', () => { if (doc || document.body.classList.contains('empty')) fitWord(); updateMenu(); });
+window.addEventListener('resize', () => { if (doc || document.body.classList.contains('empty')) fitWord(); updateMenu(); if (menuOpen()) placeMenu(); });
 
 /* ---------- Start ---------- */
 
