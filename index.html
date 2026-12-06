@@ -663,14 +663,19 @@ function openMenu() {
   stage.style.bottom = settings.menuAt ? '' : menu.offsetHeight + 'px';
 }
 // Puts the menu where it was dragged to (kept inside the window), or at the bottom if it never was.
+// The spot is kept as a distance from the middle of the window, where the word is (Mark 12-06), so the
+// menu stays in the same place next to the word when the window changes size.
 function placeMenu() {
-  const p = settings.menuAt;
+  let p = settings.menuAt;
   menu.classList.toggle('float', !!p);
   if (!p) { menu.style.left = menu.style.top = ''; return; }
-  const x = Math.max(0, Math.min(p.x, window.innerWidth - menu.offsetWidth));
-  const y = Math.max(0, Math.min(p.y, window.innerHeight - menu.offsetHeight));
+  const W = window.innerWidth, H = window.innerHeight;
+  if (p.dx === undefined) p = settings.menuAt = { dx: p.x - W / 2, dy: p.y - H / 2 };   // saved before 12-06
+  const x = Math.max(0, Math.min(W / 2 + p.dx, W - menu.offsetWidth));
+  const y = Math.max(0, Math.min(H / 2 + p.dy, H - menu.offsetHeight));
   menu.style.left = x + 'px'; menu.style.top = y + 'px';
 }
+const menuSpot = (x, y) => ({ dx: x - window.innerWidth / 2, dy: y - window.innerHeight / 2 });
 let menuDrag = null;
 menu.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('input, button')) return;
@@ -685,7 +690,7 @@ menu.addEventListener('pointermove', e => {
   if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 3) return;
   d.moved = true;
   menu.classList.add('dragged');
-  settings.menuAt = { x: e.clientX - d.dx, y: e.clientY - d.dy };
+  settings.menuAt = menuSpot(e.clientX - d.dx, e.clientY - d.dy);
   placeMenu();
   stage.style.bottom = '';
 });
@@ -694,7 +699,7 @@ const endMenuDrag = e => {
   if (!d || e.pointerId !== d.id) return;
   menuDrag = null;
   menu.classList.remove('dragged');
-  if (d.moved) { settings.menuAt = { x: parseFloat(menu.style.left), y: parseFloat(menu.style.top) }; saveSettings(); }
+  if (d.moved) { settings.menuAt = menuSpot(parseFloat(menu.style.left), parseFloat(menu.style.top)); saveSettings(); }
 };
 menu.addEventListener('pointerup', endMenuDrag);
 menu.addEventListener('pointercancel', endMenuDrag);
