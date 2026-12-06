@@ -73,11 +73,8 @@
   #lens { position: absolute; top: 50%; line-height: 1.5; white-space: normal; will-change: transform; }
   #lens .w { white-space: nowrap; color: #45454a; }
   :root.dark #lens .w { color: #bdb8b0; }
-  #lens .w.on {
-    color: var(--ink);
-    text-decoration: underline; text-decoration-color: var(--quiet);
-    text-decoration-thickness: 1.5px; text-underline-offset: 0.16em;
-  }
+  /* The chosen word: a faint gray fill, a little wider than the word (Mark 12-06, was an underline). */
+  #lens .w.on { color: var(--ink); background: var(--hover); box-shadow: 0 0 0 0.14em var(--hover); }
   #lens .w.on b { color: var(--pivot); }
   #lens b { font-weight: inherit; }
   #word, #ticks { transition: opacity 170ms ease-out; }
